@@ -148,6 +148,39 @@ pre.bibtex {
   justify-content: center;
   font-style: italic;
 }
+/* ---- Consolidated baseline-comparison section ---- */
+.cmp-tabs { justify-content: center; margin-bottom: 1.5rem; }
+.cmp-panel { display: none; }
+.cmp-panel.is-active { display: block; }
+.scene-block { margin: 0 auto 2rem auto; max-width: 1400px; }
+.scene-title {
+  text-align: center;
+  font-family: 'Google Sans', sans-serif;
+  font-weight: 600;
+  font-size: 1.15rem;
+  margin: 0 0 0.4rem 0;
+  color: #363636;
+}
+.method-labels {
+  display: grid;
+  gap: 0;
+  width: 100%;
+  margin-bottom: 3px;
+}
+.method-labels span {
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #4a4a4a;
+  font-family: 'Google Sans', sans-serif;
+}
+.scene-block video {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 3px;
+  background: #000;
+}
 </style>
 
 <script>
@@ -365,16 +398,116 @@ class RecDirVideoHandler extends DirVideoHandler {
   }
 }
 
+// ============================================================
+// Consolidated baseline-comparison section.  Three tabs (fixed
+// viewpoint, dynamic trajectory, input reconstruction) each show
+// all scenes stacked top-to-bottom, with all methods side by side.
+// ============================================================
+
+// Scene list with per-tab file basenames (they differ across tabs).
+const SCENES = [
+  { label: "Garden",         fixed: "garden",    dyn: "garden",    recon: "garden"    },
+  { label: "Sculpture",      fixed: "sculpture", dyn: "sculpture", recon: "sculpture" },
+  { label: "Village Park",   fixed: "village",   dyn: "village",   recon: "vill"      },
+  { label: "Waterstep",      fixed: "waterstep", dyn: "waterstep", recon: "step"      },
+  { label: "Parley Falls",   fixed: "parley",    dyn: "parley",    recon: "parley"    },
+  { label: "Greenacre Park", fixed: "greenacre", dyn: "greenacre", recon: "acre"      },
+  { label: "Creek",          fixed: "creek",     dyn: "creek",     recon: "proc"      },
+];
+
+// Per-tab method columns.
+const METHODS_FIXED = [
+  { label: "Ours",       key: "ours"  },
+  { label: "Ambient GS", key: "ambgs" },
+  { label: "4DGS",       key: "4dgs"  },
+];
+const METHODS_DYN = [
+  { label: "Ours",       key: "ours"  },
+  { label: "Ambient GS", key: "ambgs" },
+  { label: "4DGS",       key: "4dgs"  },
+];
+const METHODS_RECON = [
+  { label: "Input",      key: "gt"    },
+  { label: "Ours",       key: "recon" },
+  { label: "Ambient GS", key: "ambgs" },
+  { label: "4DGS",       key: "4dgs"  },
+];
+
+// Each scene → one combined side-by-side video (built with ffmpeg hstack) so
+// all methods are always synced.
+function urlFixed(scene) { return "videos/combined/fixed/"  + scene.fixed + ".mp4"; }
+function urlDyn(scene)   { return "videos/combined/dyn/"    + scene.dyn   + ".mp4"; }
+function urlRecon(scene) { return "videos/combined/recon/"  + scene.fixed + ".mp4"; }
+
+function makeSceneBlock(scene, methods, urlFn) {
+  const block = document.createElement("div");
+  block.className = "scene-block";
+
+  const title = document.createElement("h4");
+  title.className = "scene-title";
+  title.textContent = scene.label;
+  block.appendChild(title);
+
+  const labels = document.createElement("div");
+  labels.className = "method-labels";
+  labels.style.gridTemplateColumns = "repeat(" + methods.length + ", 1fr)";
+  methods.forEach(function(method) {
+    const s = document.createElement("span");
+    s.textContent = method.label;
+    labels.appendChild(s);
+  });
+  block.appendChild(labels);
+
+  const video = document.createElement("video");
+  video.setAttribute("loop", "");
+  video.setAttribute("muted", "");
+  video.setAttribute("playsinline", "");
+  video.setAttribute("preload", "metadata");
+  video.muted = true;
+  video.dataset.src = urlFn(scene);
+  block.appendChild(video);
+
+  return block;
+}
+
+function populatePanel(panelId, methods, urlFn) {
+  const panel = document.getElementById(panelId);
+  SCENES.forEach(function(scene) {
+    panel.appendChild(makeSceneBlock(scene, methods, urlFn));
+  });
+}
+
+// Only attach video sources when the tab becomes active (avoids loading all
+// ~70 videos on page load).
+function activateTab(panelId) {
+  document.querySelectorAll(".cmp-tabs li").forEach(function(li) {
+    li.classList.toggle("is-active", li.dataset.panel === panelId);
+  });
+  document.querySelectorAll(".cmp-panel").forEach(function(p) {
+    const on = (p.id === panelId);
+    p.classList.toggle("is-active", on);
+    if (on) {
+      p.querySelectorAll("video").forEach(function(v) {
+        if (!v.src && v.dataset.src) { v.src = v.dataset.src; }
+        const play = v.play();
+        if (play && play.catch) { play.catch(function() {}); }
+      });
+    } else {
+      p.querySelectorAll("video").forEach(function(v) { v.pause(); });
+    }
+  });
+}
+
 window.onload = function() {
-  dyn_handler = new DirVideoHandler("videos/dynamic_trajectory", 7, 3, "dyn_scene", "dyn_method", "dyn");
-  dyn_handler.register();
-  fix_handler = new DirVideoHandler("videos/fixed_viewpoint", 7, 3, "fix_scene", "fix_method", "fix");
-  fix_handler.register();
-  rec_handler = new RecDirVideoHandler("videos/recon", 7, 5, "rec_scene", "rec_method", "rec");
-  rec_handler.register();
-  try { dyn_handler.play_video(); } catch (e) {}
-  try { fix_handler.play_video(); } catch (e) {}
-  try { rec_handler.play_video(); } catch (e) {}
+  populatePanel("cmp-fixed",      METHODS_FIXED, urlFixed);
+  populatePanel("cmp-trajectory", METHODS_DYN,   urlDyn);
+  populatePanel("cmp-recon",      METHODS_RECON, urlRecon);
+
+  document.querySelectorAll(".cmp-tabs li").forEach(function(li) {
+    li.addEventListener("click", function() { activateTab(li.dataset.panel); });
+  });
+
+  activateTab("cmp-fixed");
 };
 </script>
 </head>
@@ -470,11 +603,11 @@ window.onload = function() {
 
 <!-- ============================ METHOD ============================ -->
 <section class="section">
-  <div class="container is-max-desktop">
+  <div class="container is-fluid" style="max-width:1600px;">
     <div class="columns is-centered">
       <div class="column is-full has-text-centered">
         <h2 class="title is-3">Method</h2>
-        <img src="static/images/pipeline.png" alt="Method Overview" style="width:100%;">
+        <img src="static/images/pipeline.png" alt="Method Overview" style="width:100%; display:block; margin:0 auto;">
         <p class="figure-caption has-text-justified">
           <b>Method Overview.</b> <b>(Stage 1)</b> Given a monocular input video, we first create a static
           reconstruction in the form of canonical Gaussian Splats. <b>(Stage 2)</b> We use depth computed from
@@ -492,163 +625,32 @@ window.onload = function() {
   </div>
 </section>
 
-<!-- ============================ RESULTS: DYNAMIC TRAJECTORY ============================ -->
+<!-- ============================ RESULTS: COMPARISON WITH BASELINES ============================ -->
 <section class="section" id="results">
   <div class="container">
     <div class="columns is-centered">
       <div class="column is-full has-text-centered">
-        <h2 class="title is-3">Animations Rendered from Dynamic Camera Trajectories</h2>
+        <h2 class="title is-3">Comparison with Baselines</h2>
         <p class="content">
-          We show the animated videos rendered from our models for all scenes with dynamic camera trajectories,
-          compared to three baseline methods.
+          For each scene (top to bottom), we show our method alongside every baseline side-by-side.
+          Switch tabs to view different comparison settings.
         </p>
       </div>
     </div>
-    <div class="widget">
-      <div class="flex" style="justify-content:center;">
-        <div>
-          <div class="flex">
-            <div>
-              <p class="btncap">Scenes</p>
-              <button id="dyn_scene0" value="garden" class="on">Garden</button>
-              <button id="dyn_scene1" value="sculpture">Sculpture</button>
-              <button id="dyn_scene2" value="village">Village Park</button>
-              <button id="dyn_scene3" value="Waterstep">Waterstep</button>
-              <button id="dyn_scene4" value="parley">Parley Falls</button>
-              <button id="dyn_scene5" value="greenacre">Greenacre Park</button>
-              <button id="dyn_scene6" value="creek">Creek</button>
-            </div>
-            <div>
-              <p class="btncap">Methods</p>
-              <button id="dyn_method0" value="ours" class="on">Ours</button>
-              <button id="dyn_method1" value="ambgs">Ambient GS</button>
-              <button id="dyn_method2" value="4dgs">4DGS</button>
-            </div>
-          </div>
-          <div class="desc"></div>
-        </div>
-        <div>
-          <video id="dyn0" controls loop class="on">
-            <source src="videos/dynamic_trajectory/garden_ours.mp4" type="video/mp4"/>
-          </video>
-          <video id="dyn1" controls loop>
-            <source src="videos/dynamic_trajectory/garden_ambgs.mp4" type="video/mp4"/>
-          </video>
-          <video id="dyn2" controls loop>
-            <source src="videos/dynamic_trajectory/garden_4dgs.mp4" type="video/mp4"/>
-          </video>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
 
-<!-- ============================ RESULTS: FIXED VIEWPOINT ============================ -->
-<section class="section">
-  <div class="container">
-    <div class="columns is-centered">
-      <div class="column is-full has-text-centered">
-        <h2 class="title is-3">Animations Rendered from Fixed Viewpoints</h2>
-        <p class="content">
-          We show the animated videos rendered from our models for all scenes from a fixed viewpoint,
-          compared to three baseline methods.
-        </p>
-      </div>
+    <!-- Tabs -->
+    <div class="tabs is-boxed cmp-tabs">
+      <ul>
+        <li class="is-active" data-panel="cmp-fixed"><a>Fixed Viewpoint</a></li>
+        <li data-panel="cmp-trajectory"><a>Dynamic Trajectory</a></li>
+        <li data-panel="cmp-recon"><a>Input Reconstruction</a></li>
+      </ul>
     </div>
-    <div class="widget">
-      <div class="flex" style="justify-content:center;">
-        <div>
-          <div class="flex">
-            <div>
-              <p class="btncap">Scenes</p>
-              <button id="fix_scene0" value="garden" class="on">Garden</button>
-              <button id="fix_scene1" value="sculpture">Sculpture</button>
-              <button id="fix_scene2" value="village">Village Park</button>
-              <button id="fix_scene3" value="Waterstep">Waterstep</button>
-              <button id="fix_scene4" value="parley">Parley Falls</button>
-              <button id="fix_scene5" value="greenacre">Greenacre Park</button>
-              <button id="fix_scene6" value="creek">Creek</button>
-            </div>
-            <div>
-              <p class="btncap">Methods</p>
-              <button id="fix_method0" value="ours" class="on">Ours</button>
-              <button id="fix_method1" value="ambgs">Ambient GS</button>
-              <button id="fix_method2" value="4dgs">4DGS</button>
-            </div>
-          </div>
-          <div class="desc"></div>
-        </div>
-        <div>
-          <video id="fix0" controls loop class="on">
-            <source src="videos/fixed_viewpoint/garden_ours.mp4" type="video/mp4"/>
-          </video>
-          <video id="fix1" controls loop>
-            <source src="videos/fixed_viewpoint/garden_ambgs.mp4" type="video/mp4"/>
-          </video>
-          <video id="fix2" controls loop>
-            <source src="videos/fixed_viewpoint/garden_4dgs.mp4" type="video/mp4"/>
-          </video>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
 
-<!-- ============================ RESULTS: RECONSTRUCTION ============================ -->
-<section class="section">
-  <div class="container">
-    <div class="columns is-centered">
-      <div class="column is-full has-text-centered">
-        <h2 class="title is-3">Reconstruction</h2>
-        <p class="content">
-          We show the reconstruction of the input video for all scenes, compared to baseline methods.
-        </p>
-      </div>
-    </div>
-    <div class="widget">
-      <div class="flex" style="justify-content:center;">
-        <div>
-          <div class="flex">
-            <div>
-              <p class="btncap">Scenes</p>
-              <button id="rec_scene0" value="garden" class="on">Garden</button>
-              <button id="rec_scene1" value="sculpture">Sculpture</button>
-              <button id="rec_scene2" value="vill">Village Park</button>
-              <button id="rec_scene3" value="step">Waterstep</button>
-              <button id="rec_scene4" value="parley">Parley Falls</button>
-              <button id="rec_scene5" value="acre">Greenacre Park</button>
-              <button id="rec_scene6" value="proc">Creek</button>
-            </div>
-            <div>
-              <p class="btncap">Methods</p>
-              <button id="rec_method0" value="gt" class="on">Input</button>
-              <button id="rec_method1" value="recon">Ours</button>
-              <button id="rec_method2" value="ambgs">Ambient GS</button>
-              <button id="rec_method3" value="4dgs">4DGS</button>
-              <button id="rec_method4" value="mosca">MoSca</button>
-            </div>
-          </div>
-          <div class="desc"></div>
-        </div>
-        <div>
-          <video id="rec0" controls loop class="on">
-            <source src="videos/recon/gt/garden.mp4" type="video/mp4"/>
-          </video>
-          <video id="rec1" controls loop>
-            <source src="videos/recon/recon/garden.mp4" type="video/mp4"/>
-          </video>
-          <video id="rec2" controls loop>
-            <source src="videos/recon/ambgs/garden.mp4" type="video/mp4"/>
-          </video>
-          <video id="rec3" controls loop>
-            <source src="videos/recon/4dgs/garden.mp4" type="video/mp4"/>
-          </video>
-          <video id="rec4" controls loop>
-            <source src="videos/recon/mosca/garden.mp4" type="video/mp4"/>
-          </video>
-        </div>
-      </div>
-    </div>
+    <!-- Tab panels: contents are generated by JS from the scene/method arrays -->
+    <div id="cmp-fixed"      class="cmp-panel is-active"></div>
+    <div id="cmp-trajectory" class="cmp-panel"></div>
+    <div id="cmp-recon"      class="cmp-panel"></div>
   </div>
 </section>
 
