@@ -1,0 +1,740 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Eulerian Motion Reconstruction for Water Scenery.">
+<meta name="keywords" content="Water, Gaussian Splatting, Eulerian Motion, 4D Reconstruction, Looping Video">
+<title>Eulerian Motion Reconstruction for Water Scenery</title>
+
+<link href="https://fonts.googleapis.com/css?family=Google+Sans|Noto+Sans|Castoro" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@0.9.4/css/bulma.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/jpswalsh/academicons@1/css/academicons.min.css">
+
+<style>
+body {
+  font-family: 'Noto Sans', -apple-system, BlinkMacSystemFont, helvetica, arial, sans-serif;
+  color: #363636;
+}
+.publication-title {
+  font-family: 'Google Sans', sans-serif;
+}
+.publication-authors {
+  font-family: 'Google Sans', sans-serif;
+}
+.author-block {
+  display: inline-block;
+  margin: 0 0.4rem;
+}
+.publication-links .link-block {
+  display: inline-block;
+  margin: 0.25rem 0.15rem;
+}
+.hero-body {
+  padding-top: 2.5rem;
+  padding-bottom: 1.5rem;
+}
+.section {
+  padding: 2rem 1.5rem;
+}
+.content h2 {
+  font-family: 'Google Sans', sans-serif;
+}
+.teaser-caption, .figure-caption {
+  font-size: 0.95rem;
+  color: #4a4a4a;
+  margin-top: 0.75rem;
+}
+.figure-caption b { color: #363636; }
+pre.bibtex {
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  text-align: left;
+  background: #f5f5f5;
+  border-left: 4px solid #dbdbdb;
+  padding: 1rem;
+  font-size: 0.9rem;
+}
+
+/* ---- Interactive results widget (from the original supplementary page) ---- */
+.widget button {
+  padding: 0.5em 0.75em;
+  margin: 0.4em 0.4em;
+  min-width: 18ch;
+  max-width: 18ch;
+  text-align: left;
+  background-color: #ddd;
+  color: #333;
+  border-radius: 5px;
+  border: none;
+  cursor: pointer;
+  display: block;
+  font-size: 0.9rem;
+}
+.widget button.on {
+  background-color: #333;
+  color: #eee;
+}
+.widget p.btncap {
+  margin: 0.4em 0.4em;
+  padding: 0 0.2em;
+  color: #333;
+  border-bottom: 2px solid #333;
+  font-weight: bold;
+  font-style: italic;
+  font-size: 0.8em;
+}
+.widget .flex { display: flex; flex-wrap: wrap; }
+.widget .desc { margin: 1.5em 0.4em; }
+.widget video {
+  display: none;
+  width: 640px;
+  max-width: 100%;
+  height: auto;
+  margin: 0.4em;
+}
+.widget video.on { display: block; }
+
+/* ---- Ablation subsections ---- */
+.abl-subsection { margin-bottom: 2.5rem; }
+.abl-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 1rem;
+}
+.abl-item { text-align: center; }
+.abl-item video {
+  width: 300px;
+  max-width: 100%;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+}
+.abl-item p {
+  margin-top: 0.4rem;
+  font-weight: bold;
+  font-size: 0.9rem;
+  color: #363636;
+}
+.scene-pair {
+  width: 100%;
+  max-width: 1100px;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+  border-radius: 6px;
+}
+.abl-grid {
+  width: 100%;
+  max-width: 900px;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+  border-radius: 6px;
+}
+.abl-placeholder {
+  border: 2px dashed #b5b5b5;
+  border-radius: 8px;
+  background: #fafafa;
+  color: #7a7a7a;
+  min-height: 200px;
+  max-width: 720px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-style: italic;
+}
+</style>
+
+<script>
+class ObjectHandler {
+  constructor(n_scenes, n_objects, scene_button_id, object_button_id, object_tag_id) {
+    this.n_scenes = n_scenes;
+    this.n_objects = n_objects;
+    this.scene_button_id = scene_button_id;
+    this.object_button_id = object_button_id;
+    this.object_tag_id = object_tag_id;
+  }
+  get subdir() { throw new Error("subdir() getter must be implemented."); }
+  get ext() { throw new Error("ext() getter must be implemented."); }
+  on_object_selected(o) {}
+  on_object_deselected(o) {}
+  for_each_object(fn) {
+    for (let i = 0; i < this.n_objects; i++) {
+      let o = document.getElementById(this.object_tag_id + i.toString());
+      fn(o);
+    }
+  }
+  get first_object() { return document.getElementById(this.object_tag_id + "0"); }
+  select_object(j) {
+    for (let i = 0; i < this.n_objects; i++) {
+      let o = document.getElementById(this.object_tag_id + i.toString());
+      let b = document.getElementById(this.object_button_id + i.toString());
+      if (i == j) {
+        b.className = "on"; o.style.display = "block"; this.on_object_selected(o);
+      } else {
+        b.className = ""; o.style.display = "none"; this.on_object_deselected(o);
+      }
+    }
+  }
+  select_scene(j) {
+    let scene_name = document.getElementById(this.scene_button_id + j.toString()).value;
+    for (let i = 0; i < this.n_scenes; i++) {
+      document.getElementById(this.scene_button_id + i.toString()).className = (i == j ? "on" : "");
+    }
+    for (let i = 0; i < this.n_objects; i++) {
+      let method_name = document.getElementById(this.object_button_id + i.toString()).value;
+      let v = document.getElementById(this.object_tag_id + i.toString());
+      v.src = this.subdir + "/" + scene_name + "_" + method_name + "." + this.ext;
+    }
+  }
+  register() {
+    for (let i = 0; i < this.n_scenes; i++) {
+      document.getElementById(this.scene_button_id + i.toString()).addEventListener("click", function() { this.select_scene(i); }.bind(this, i));
+    }
+    for (let i = 0; i < this.n_objects; i++) {
+      document.getElementById(this.object_button_id + i.toString()).addEventListener("click", function() { this.select_object(i); }.bind(this, i));
+    }
+  }
+}
+
+class ObjectHandler3 {
+  constructor(n_scenes, n_methods, n_results, scene_button_id, method_button_id, result_button_id, object_tag_id) {
+    this.n_scenes = n_scenes;
+    this.n_methods = n_methods;
+    this.n_results = n_results;
+    this.n_objects = n_methods * n_results;
+    this.scene_button_id = scene_button_id;
+    this.method_button_id = method_button_id;
+    this.result_button_id = result_button_id;
+    this.object_tag_id = object_tag_id;
+  }
+  get subdir() { throw new Error("subdir() getter must be implemented."); }
+  get ext() { throw new Error("ext() getter must be implemented."); }
+  on_object_selected(o) {}
+  on_object_deselected(o) {}
+  for_each_object(fn) {
+    for (let mi = 0; mi < this.n_methods; mi++) {
+      for (let ri = 0; ri < this.n_results; ri++) {
+        let o = document.getElementById(this.object_tag_id + "_" + mi.toString() + "_" + ri.toString());
+        fn(o);
+      }
+    }
+  }
+  get first_object() { return document.getElementById(this.object_tag_id + "_0_0"); }
+  select_object(method, result) {
+    for (let mi = 0; mi < this.n_methods; mi++) {
+      for (let ri = 0; ri < this.n_results; ri++) {
+        let o = document.getElementById(this.object_tag_id + "_" + mi.toString() + "_" + ri.toString());
+        if (method == mi && result == ri) { o.style.display = "block"; this.on_object_selected(o); }
+        else { o.style.display = "none"; this.on_object_deselected(o); }
+      }
+    }
+  }
+  select_result(result) {
+    for (let ri = 0; ri < this.n_results; ri++) {
+      document.getElementById(this.result_button_id + ri.toString()).className = (ri == result ? "on" : "");
+    }
+    let method = 0;
+    for (let mi = 0; mi < this.n_methods; mi++) {
+      if (document.getElementById(this.method_button_id + mi.toString()).className == "on") { method = mi; }
+    }
+    this.select_object(method, result);
+  }
+  select_method(method) {
+    for (let mi = 0; mi < this.n_methods; mi++) {
+      document.getElementById(this.method_button_id + mi.toString()).className = (mi == method ? "on" : "");
+    }
+    let result = 0;
+    for (let ri = 0; ri < this.n_results; ri++) {
+      if (document.getElementById(this.result_button_id + ri.toString()).className == "on") { result = ri; }
+    }
+    this.select_object(method, result);
+  }
+  select_scene(scene) {
+    for (let si = 0; si < this.n_scenes; si++) {
+      document.getElementById(this.scene_button_id + si.toString()).className = (si == scene ? "on" : "");
+    }
+    let scene_name = document.getElementById(this.scene_button_id + scene.toString()).value;
+    for (let mi = 0; mi < this.n_methods; mi++) {
+      let method_name = document.getElementById(this.method_button_id + mi.toString()).value;
+      for (let ri = 0; ri < this.n_results; ri++) {
+        let result_name = document.getElementById(this.result_button_id + ri.toString()).value;
+        let o = document.getElementById(this.object_tag_id + "_" + mi.toString() + "_" + ri.toString());
+        o.src = this.subdir + "/" + result_name  + "/" + scene_name + "_" + method_name + "." + this.ext;
+      }
+    }
+  }
+  register() {
+    for (let i = 0; i < this.n_scenes; i++) {
+      document.getElementById(this.scene_button_id + i.toString()).addEventListener("click", function() { this.select_scene(i); }.bind(this, i));
+    }
+    for (let i = 0; i < this.n_methods; i++) {
+      document.getElementById(this.method_button_id + i.toString()).addEventListener("click", function() { this.select_method(i); }.bind(this, i));
+    }
+    for (let i = 0; i < this.n_results; i++) {
+      document.getElementById(this.result_button_id + i.toString()).addEventListener("click", function() { this.select_result(i); }.bind(this, i));
+    }
+  }
+}
+
+let ImageHandlerMixin = (superclass) => class extends superclass {
+  get subdir() { return "images"; }
+  get ext() { return "png"; }
+};
+
+let VideoHandlerMixin = (superclass) => class extends superclass {
+  get subdir() { return "videos"; }
+  get ext() { return "mp4"; }
+  get paused() { return this.first_object.paused; }
+  sync_video(e) {
+    if (e === undefined) { return; }
+    this.for_each_object(function(o) {
+      if (o != e.currentTarget) { o.currentTime = e.currentTarget.currentTime; }
+    });
+  }
+  play_video(e) { this.sync_video(e); this.for_each_object(function(o) { o.play(); }); }
+  pause_video(e) { this.for_each_object(function(o) { o.pause(); }); this.sync_video(e); }
+  on_object_selected(o) {
+    o.addEventListener("play", this);
+    o.addEventListener("pause", this);
+    o.addEventListener("seeking", this);
+    o.addEventListener("seeked", this);
+    o.addEventListener("playing", this);
+  }
+  on_object_deselected(o) {
+    o.removeEventListener("play", this);
+    o.removeEventListener("pause", this);
+    o.removeEventListener("seeking", this);
+    o.removeEventListener("seeked", this);
+    o.removeEventListener("playing", this);
+  }
+  handleEvent(e) {
+    switch (e.type) {
+      case "play": this.play_video(e); break;
+      case "pause": this.pause_video(e); break;
+      case "seeking": this.sync_video(e); break;
+      case "seeked": this.sync_video(e); break;
+      case "playing": this.sync_video(e); break;
+    }
+  }
+  select_scene(j) {
+    let autoplay = !this.paused;
+    super.select_scene(j);
+    if (autoplay) { this.play_video(); }
+  }
+  register() {
+    super.register();
+    this.for_each_object(function(o) { o.muted = true; });
+  }
+};
+
+class ImageHandler extends ImageHandlerMixin(ObjectHandler) {}
+class VideoHandler extends VideoHandlerMixin(ObjectHandler) {}
+class ImageHandler3 extends ImageHandlerMixin(ObjectHandler3) {}
+class VideoHandler3 extends VideoHandlerMixin(ObjectHandler3) {}
+
+// Video handler with a configurable subdirectory (e.g. videos/dynamic_trajectory).
+class DirVideoHandler extends VideoHandler {
+  constructor(subdir, n_scenes, n_objects, scene_button_id, object_button_id, object_tag_id) {
+    super(n_scenes, n_objects, scene_button_id, object_button_id, object_tag_id);
+    this._subdir = subdir;
+  }
+  get subdir() { return this._subdir; }
+}
+
+// Reconstruction videos are organized as subdir/method/scene.mp4
+// (e.g. videos/recon/ambgs/garden.mp4), unlike the flat scene_method.mp4 layout.
+class RecDirVideoHandler extends DirVideoHandler {
+  select_scene(j) {
+    let autoplay = !this.paused;
+    let scene_name = document.getElementById(this.scene_button_id + j.toString()).value;
+    for (let i = 0; i < this.n_scenes; i++) {
+      document.getElementById(this.scene_button_id + i.toString()).className = (i == j ? "on" : "");
+    }
+    for (let i = 0; i < this.n_objects; i++) {
+      let method_name = document.getElementById(this.object_button_id + i.toString()).value;
+      let v = document.getElementById(this.object_tag_id + i.toString());
+      v.src = this.subdir + "/" + method_name + "/" + scene_name + "." + this.ext;
+    }
+    if (autoplay) { this.play_video(); }
+  }
+}
+
+window.onload = function() {
+  dyn_handler = new DirVideoHandler("videos/dynamic_trajectory", 7, 3, "dyn_scene", "dyn_method", "dyn");
+  dyn_handler.register();
+  fix_handler = new DirVideoHandler("videos/fixed_viewpoint", 7, 3, "fix_scene", "fix_method", "fix");
+  fix_handler.register();
+  rec_handler = new RecDirVideoHandler("videos/recon", 7, 5, "rec_scene", "rec_method", "rec");
+  rec_handler.register();
+  try { dyn_handler.play_video(); } catch (e) {}
+  try { fix_handler.play_video(); } catch (e) {}
+  try { rec_handler.play_video(); } catch (e) {}
+};
+</script>
+</head>
+
+<body>
+
+<!-- ============================ HERO ============================ -->
+<section class="hero">
+  <div class="hero-body">
+    <div class="container is-max-desktop">
+      <div class="columns is-centered">
+        <div class="column has-text-centered">
+          <h1 class="title is-2 publication-title">Eulerian Motion Reconstruction for Water Scenery</h1>
+          <div class="is-size-5 publication-authors">
+            <span class="author-block">Anonymous Authors</span>
+          </div>
+          <div class="is-size-5 publication-authors">
+            <!-- <span class="author-block">International Conference on 3D Vision (3DV) 2026 &mdash; Under Review</span> -->
+          </div>
+
+          <div class="column has-text-centered" style="margin-top: 1rem;">
+            <div class="publication-links">
+              <span class="link-block">
+                <a href="#" class="external-link button is-rounded is-dark" aria-disabled="true">
+                  <span class="icon"><i class="ai ai-arxiv"></i></span>
+                  <span>arXiv</span>
+                </a>
+              </span>
+              <span class="link-block">
+                <a href="#" class="external-link button is-rounded is-dark" aria-disabled="true">
+                  <span class="icon"><i class="fas fa-file-pdf"></i></span>
+                  <span>Paper</span>
+                </a>
+              </span>
+              <span class="link-block">
+                <a href="#" class="external-link button is-rounded is-dark" aria-disabled="true">
+                  <span class="icon"><i class="fab fa-github"></i></span>
+                  <span>Code</span>
+                </a>
+              </span>
+              <span class="link-block">
+                <a href="#results" class="external-link button is-rounded is-dark">
+                  <span class="icon"><i class="fas fa-video"></i></span>
+                  <span>Video Results</span>
+                </a>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ TEASER ============================ -->
+<section class="hero teaser">
+  <div class="container is-max-desktop">
+    <div class="hero-body has-text-centered">
+      <img src="static/images/teaser.png" alt="Teaser" style="width:100%; max-width:960px;">
+      <p class="teaser-caption">
+        Given a casual monocular video of a watery scene, we propose a pipeline to reconstruct a cyclic 4D
+        representation that allows for novel view synthesis, infinitely looping animations, and consistent 3D
+        tracking of water particles.
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ABSTRACT ============================ -->
+<section class="section">
+  <div class="container is-max-desktop">
+    <div class="columns is-centered has-text-centered">
+      <div class="column is-four-fifths">
+        <h2 class="title is-3">Abstract</h2>
+        <div class="content has-text-justified">
+          <p>
+            Reconstructing and animating water scenery from nature would allow for compelling and immersive
+            visual experiences. Previous work has examined this task from the perspective of 2D video textures,
+            with the goal of creating a looping video. In our work, we tackle the problem from a 3D perspective,
+            creating a looping 4D dynamic reconstruction, which can be interactively rendered from novel
+            viewpoints, from a single non-looping 2D source video. We represent motion as a 3D static scene flow
+            field that advects canonical Gaussian splats that are cyclically reborn at fixed time periods,
+            supervised using a classic rendering loss. To model non-periodic and potentially stochastic dynamics
+            present in real-world water scenes, we add a non-periodic, time-varying residual term to capture
+            deviations from the static scene flow field. We show quantitatively and qualitatively that our
+            framework enables photorealistic animation of water scenes better than prior art.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ METHOD ============================ -->
+<section class="section">
+  <div class="container is-max-desktop">
+    <div class="columns is-centered">
+      <div class="column is-full has-text-centered">
+        <h2 class="title is-3">Method</h2>
+        <img src="static/images/pipeline.png" alt="Method Overview" style="width:100%;">
+        <p class="figure-caption has-text-justified">
+          <b>Method Overview.</b> <b>(Stage 1)</b> Given a monocular input video, we first create a static
+          reconstruction in the form of canonical Gaussian Splats. <b>(Stage 2)</b> We use depth computed from
+          the static reconstruction and camera poses to lift predicted 2D optical flow to 3D, and use
+          (3D position, 3D scene flow) pairs at every time step in the video to pre-train our static Eulerian
+          motion field, which aggregates motion observed in the scene over all times. <b>(Stage 3)</b> To
+          synthesize input images at each time step, we advect canonical Gaussian Splats using our motion field
+          through forward Euler integration. They are rasterized, and the synthesized images are compared to the
+          ground truth via a rendering loss that is back-propagated to optimize the canonical GS and the motion
+          field. This synthesizes images for a single loop. We additionally learn a non-looping offset to
+          account for the non-periodic nature of water.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ RESULTS: DYNAMIC TRAJECTORY ============================ -->
+<section class="section" id="results">
+  <div class="container">
+    <div class="columns is-centered">
+      <div class="column is-full has-text-centered">
+        <h2 class="title is-3">Animations Rendered from Dynamic Camera Trajectories</h2>
+        <p class="content">
+          We show the animated videos rendered from our models for all scenes with dynamic camera trajectories,
+          compared to three baseline methods.
+        </p>
+      </div>
+    </div>
+    <div class="widget">
+      <div class="flex" style="justify-content:center;">
+        <div>
+          <div class="flex">
+            <div>
+              <p class="btncap">Scenes</p>
+              <button id="dyn_scene0" value="garden" class="on">Garden</button>
+              <button id="dyn_scene1" value="sculpture">Sculpture</button>
+              <button id="dyn_scene2" value="village">Village Park</button>
+              <button id="dyn_scene3" value="Waterstep">Waterstep</button>
+              <button id="dyn_scene4" value="parley">Parley Falls</button>
+              <button id="dyn_scene5" value="greenacre">Greenacre Park</button>
+              <button id="dyn_scene6" value="creek">Creek</button>
+            </div>
+            <div>
+              <p class="btncap">Methods</p>
+              <button id="dyn_method0" value="ours" class="on">Ours</button>
+              <button id="dyn_method1" value="ambgs">Ambient GS</button>
+              <button id="dyn_method2" value="4dgs">4DGS</button>
+            </div>
+          </div>
+          <div class="desc"></div>
+        </div>
+        <div>
+          <video id="dyn0" controls loop class="on">
+            <source src="videos/dynamic_trajectory/garden_ours.mp4" type="video/mp4"/>
+          </video>
+          <video id="dyn1" controls loop>
+            <source src="videos/dynamic_trajectory/garden_ambgs.mp4" type="video/mp4"/>
+          </video>
+          <video id="dyn2" controls loop>
+            <source src="videos/dynamic_trajectory/garden_4dgs.mp4" type="video/mp4"/>
+          </video>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ RESULTS: FIXED VIEWPOINT ============================ -->
+<section class="section">
+  <div class="container">
+    <div class="columns is-centered">
+      <div class="column is-full has-text-centered">
+        <h2 class="title is-3">Animations Rendered from Fixed Viewpoints</h2>
+        <p class="content">
+          We show the animated videos rendered from our models for all scenes from a fixed viewpoint,
+          compared to three baseline methods.
+        </p>
+      </div>
+    </div>
+    <div class="widget">
+      <div class="flex" style="justify-content:center;">
+        <div>
+          <div class="flex">
+            <div>
+              <p class="btncap">Scenes</p>
+              <button id="fix_scene0" value="garden" class="on">Garden</button>
+              <button id="fix_scene1" value="sculpture">Sculpture</button>
+              <button id="fix_scene2" value="village">Village Park</button>
+              <button id="fix_scene3" value="Waterstep">Waterstep</button>
+              <button id="fix_scene4" value="parley">Parley Falls</button>
+              <button id="fix_scene5" value="greenacre">Greenacre Park</button>
+              <button id="fix_scene6" value="creek">Creek</button>
+            </div>
+            <div>
+              <p class="btncap">Methods</p>
+              <button id="fix_method0" value="ours" class="on">Ours</button>
+              <button id="fix_method1" value="ambgs">Ambient GS</button>
+              <button id="fix_method2" value="4dgs">4DGS</button>
+            </div>
+          </div>
+          <div class="desc"></div>
+        </div>
+        <div>
+          <video id="fix0" controls loop class="on">
+            <source src="videos/fixed_viewpoint/garden_ours.mp4" type="video/mp4"/>
+          </video>
+          <video id="fix1" controls loop>
+            <source src="videos/fixed_viewpoint/garden_ambgs.mp4" type="video/mp4"/>
+          </video>
+          <video id="fix2" controls loop>
+            <source src="videos/fixed_viewpoint/garden_4dgs.mp4" type="video/mp4"/>
+          </video>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ RESULTS: RECONSTRUCTION ============================ -->
+<section class="section">
+  <div class="container">
+    <div class="columns is-centered">
+      <div class="column is-full has-text-centered">
+        <h2 class="title is-3">Reconstruction</h2>
+        <p class="content">
+          We show the reconstruction of the input video for all scenes, compared to baseline methods.
+        </p>
+      </div>
+    </div>
+    <div class="widget">
+      <div class="flex" style="justify-content:center;">
+        <div>
+          <div class="flex">
+            <div>
+              <p class="btncap">Scenes</p>
+              <button id="rec_scene0" value="garden" class="on">Garden</button>
+              <button id="rec_scene1" value="sculpture">Sculpture</button>
+              <button id="rec_scene2" value="vill">Village Park</button>
+              <button id="rec_scene3" value="step">Waterstep</button>
+              <button id="rec_scene4" value="parley">Parley Falls</button>
+              <button id="rec_scene5" value="acre">Greenacre Park</button>
+              <button id="rec_scene6" value="proc">Creek</button>
+            </div>
+            <div>
+              <p class="btncap">Methods</p>
+              <button id="rec_method0" value="gt" class="on">Input</button>
+              <button id="rec_method1" value="recon">Ours</button>
+              <button id="rec_method2" value="ambgs">Ambient GS</button>
+              <button id="rec_method3" value="4dgs">4DGS</button>
+              <button id="rec_method4" value="mosca">MoSca</button>
+            </div>
+          </div>
+          <div class="desc"></div>
+        </div>
+        <div>
+          <video id="rec0" controls loop class="on">
+            <source src="videos/recon/gt/garden.mp4" type="video/mp4"/>
+          </video>
+          <video id="rec1" controls loop>
+            <source src="videos/recon/recon/garden.mp4" type="video/mp4"/>
+          </video>
+          <video id="rec2" controls loop>
+            <source src="videos/recon/ambgs/garden.mp4" type="video/mp4"/>
+          </video>
+          <video id="rec3" controls loop>
+            <source src="videos/recon/4dgs/garden.mp4" type="video/mp4"/>
+          </video>
+          <video id="rec4" controls loop>
+            <source src="videos/recon/mosca/garden.mp4" type="video/mp4"/>
+          </video>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ OTHER SCENES ============================ -->
+<section class="section">
+  <div class="container">
+    <div class="columns is-centered">
+      <div class="column is-full has-text-centered">
+        <h2 class="title is-3">Other Scenes</h2>
+      </div>
+    </div>
+    <div class="columns is-centered">
+      <div class="column is-full has-text-centered">
+        <video class="scene-pair" controls loop autoplay muted playsinline>
+          <source src="videos/otherscene/other_scenes.mp4" type="video/mp4"/>
+        </video>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ABLATIONS ============================ -->
+<section class="section" id="ablations">
+  <div class="container">
+    <div class="columns is-centered">
+      <div class="column is-full has-text-centered">
+        <h2 class="title is-3">Ablations</h2>
+      </div>
+    </div>
+    <!-- Subsection: Cycle Length (tabs over N) -->
+    <div class="abl-subsection">
+      <div class="columns is-centered">
+        <div class="column is-four-fifths has-text-centered">
+          <h3 class="title is-4">Cycle Length</h3>
+          <p class="content">Effect of the looping cycle length L on the reconstructed water motion.</p>
+        </div>
+      </div>
+      <div class="columns is-centered">
+        <div class="column is-four-fifths has-text-centered">
+          <video class="abl-grid" controls loop autoplay muted playsinline>
+            <source src="videos/ablations/cyclel/cycle_lengths.mp4" type="video/mp4"/>
+          </video>
+        </div>
+      </div>
+    </div>
+
+    <!-- Subsection: Model Components (single side-by-side comparison) -->
+    <div class="abl-subsection">
+      <div class="columns is-centered">
+        <div class="column is-four-fifths has-text-centered">
+          <h3 class="title is-4">Model Components</h3>
+          <p class="content">
+            Removing one component at a time, all rendered from the same viewpoint:
+            <b>w/o Eulerian motion field</b> (a per-time-step deformation field instead of our static scene flow field),
+            <b>w/o residual deformation</b> (no non-periodic opacity and color residual),
+            <b>w/o random start times</b> (all Gaussians reborn at the same instant), and our <b>full model</b>.
+          </p>
+        </div>
+      </div>
+      <div class="columns is-centered">
+        <div class="column is-four-fifths has-text-centered">
+          <video class="abl-grid" controls loop autoplay muted playsinline>
+            <source src="videos/ablations/ablation_components.mp4" type="video/mp4"/>
+          </video>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ============================ FOOTER ============================ -->
+<footer class="footer">
+  <div class="container">
+    <div class="columns is-centered">
+      <div class="column is-8 has-text-centered content">
+        <p>
+          This website is licensed under a
+          <a rel="license" href="http://creativecommons.org/licenses/by-sa/4.0/">Creative Commons
+          Attribution-ShareAlike 4.0 International License</a>. The template is borrowed from the
+          <a href="https://nerfies.github.io/">Nerfies</a> project page.
+        </p>
+      </div>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
