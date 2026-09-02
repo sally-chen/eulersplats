@@ -404,40 +404,47 @@ class RecDirVideoHandler extends DirVideoHandler {
 // all scenes stacked top-to-bottom, with all methods side by side.
 // ============================================================
 
-// Scene list with per-tab file basenames (they differ across tabs).
+// Scene list -- the new anchor_renders_website folder uses the same basename
+// across all three tabs, so a single `key` is enough.
 const SCENES = [
-  { label: "Garden",         fixed: "garden",    dyn: "garden",    recon: "garden"    },
-  { label: "Sculpture",      fixed: "sculpture", dyn: "sculpture", recon: "sculpture" },
-  { label: "Village Park",   fixed: "village",   dyn: "village",   recon: "vill"      },
-  { label: "Waterstep",      fixed: "waterstep", dyn: "waterstep", recon: "step"      },
-  { label: "Parley Falls",   fixed: "parley",    dyn: "parley",    recon: "parley"    },
-  { label: "Greenacre Park", fixed: "greenacre", dyn: "greenacre", recon: "acre"      },
-  { label: "Creek",          fixed: "creek",     dyn: "creek",     recon: "proc"      },
+  { label: "Garden",         key: "garden"    },
+  { label: "Sculpture",      key: "sculpture" },
+  { label: "Village Park",   key: "vill"      },
+  { label: "Waterstep",      key: "step"      },
+  { label: "Parley Falls",   key: "parley"    },
+  { label: "Greenacre Park", key: "acre"      },
+  { label: "Creek",          key: "proc"      },
 ];
 
-// Per-tab method columns.
+// Per-tab method columns (order matches the ffmpeg hstack that built the combined videos).
 const METHODS_FIXED = [
-  { label: "Ours",       key: "ours"  },
-  { label: "Ambient GS", key: "ambgs" },
-  { label: "4DGS",       key: "4dgs"  },
+  { label: "Ours"       },
+  { label: "Ambient GS" },
+  { label: "4DGS"       },
+  { label: "MoSca"      },
+  { label: "MoVieS"     },
 ];
 const METHODS_DYN = [
-  { label: "Ours",       key: "ours"  },
-  { label: "Ambient GS", key: "ambgs" },
-  { label: "4DGS",       key: "4dgs"  },
+  { label: "Ours"       },
+  { label: "Ambient GS" },
+  { label: "4DGS"       },
+  { label: "MoSca"      },
+  { label: "MoVieS"     },
 ];
 const METHODS_RECON = [
-  { label: "Input",      key: "gt"    },
-  { label: "Ours",       key: "recon" },
-  { label: "Ambient GS", key: "ambgs" },
-  { label: "4DGS",       key: "4dgs"  },
+  { label: "Input"      },
+  { label: "Ours"       },
+  { label: "Ambient GS" },
+  { label: "4DGS"       },
+  { label: "MoSca"      },
+  { label: "MoVieS"     },
 ];
 
 // Each scene → one combined side-by-side video (built with ffmpeg hstack) so
 // all methods are always synced.
-function urlFixed(scene) { return "videos/combined/fixed/"  + scene.fixed + ".mp4"; }
-function urlDyn(scene)   { return "videos/combined/dyn/"    + scene.dyn   + ".mp4"; }
-function urlRecon(scene) { return "videos/combined/recon/"  + scene.fixed + ".mp4"; }
+function urlFixed(scene) { return "videos/combined/fixed/"    + scene.key + ".mp4"; }
+function urlDyn(scene)   { return "videos/combined/fixtime/"  + scene.key + ".mp4"; }
+function urlRecon(scene) { return "videos/combined/recon/"    + scene.key + ".mp4"; }
 
 function makeSceneBlock(scene, methods, urlFn) {
   const block = document.createElement("div");
@@ -448,15 +455,7 @@ function makeSceneBlock(scene, methods, urlFn) {
   title.textContent = scene.label;
   block.appendChild(title);
 
-  const labels = document.createElement("div");
-  labels.className = "method-labels";
-  labels.style.gridTemplateColumns = "repeat(" + methods.length + ", 1fr)";
-  methods.forEach(function(method) {
-    const s = document.createElement("span");
-    s.textContent = method.label;
-    labels.appendChild(s);
-  });
-  block.appendChild(labels);
+  // Method labels are baked into the combined video, so no separate label row here.
 
   const video = document.createElement("video");
   video.setAttribute("loop", "");
@@ -642,7 +641,7 @@ window.onload = function() {
     <div class="tabs is-boxed cmp-tabs">
       <ul>
         <li class="is-active" data-panel="cmp-fixed"><a>Fixed Viewpoint</a></li>
-        <li data-panel="cmp-trajectory"><a>Dynamic Trajectory</a></li>
+        <li data-panel="cmp-trajectory"><a>Fixed Time</a></li>
         <li data-panel="cmp-recon"><a>Input Reconstruction</a></li>
       </ul>
     </div>
