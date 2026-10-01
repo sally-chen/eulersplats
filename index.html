@@ -523,15 +523,15 @@ window.onload = function() {
         <div class="column has-text-centered">
           <h1 class="title is-2 publication-title">Eulerian Motion Reconstruction for Water Scenery</h1>
           <div class="is-size-5 publication-authors">
-            <span class="author-block">Chuhan Chen<sup>1</sup>,</span>
+            <span class="author-block">Chuhan Chen<sup>1,*</sup>,</span>
             <span class="author-block">Yen-Chi Cheng<sup>2</sup>,</span>
             <span class="author-block">Ayush Saraf<sup>3</sup>,</span>
             <span class="author-block">Rajvi Shah<sup>3</sup>,</span>
             <span class="author-block">Tuotuo Li<sup>3</sup>,</span>
             <span class="author-block">Johannes Kopf<sup>3</sup>,</span>
             <br/>
-            <span class="author-block">Chen Gao<sup>4</sup>,</span>
-            <span class="author-block">Hung-Yu Tseng<sup>4</sup>,</span>
+            <span class="author-block">Chen Gao<sup>3,&dagger;</sup>,</span>
+            <span class="author-block">Hung-Yu Tseng<sup>3,&dagger;</sup>,</span>
             <span class="author-block">Deva Ramanan<sup>1</sup>,</span>
             <span class="author-block">Matthew O'Toole<sup>1</sup>,</span>
             <span class="author-block">Changil Kim<sup>3</sup></span>
@@ -540,7 +540,10 @@ window.onload = function() {
             <span class="author-block"><sup>1</sup>Carnegie Mellon University</span>
             <span class="author-block"><sup>2</sup>University of Illinois Urbana-Champaign</span>
             <span class="author-block"><sup>3</sup>Meta</span>
-            <span class="author-block"><sup>4</sup>Waymo</span>
+          </div>
+          <div class="is-size-6 publication-authors" style="margin-top:0.3rem;">
+            <span class="author-block"><sup>*</sup>Work was done while intern at Meta.</span>
+            <span class="author-block"><sup>&dagger;</sup>Now at Waymo.</span>
           </div>
 
         </div>
@@ -571,16 +574,16 @@ window.onload = function() {
         <h2 class="title is-3">Abstract</h2>
         <div class="content has-text-justified">
           <p>
-            Reconstructing and animating water scenery from nature would allow for compelling and immersive
-            visual experiences. Previous work has examined this task from the perspective of 2D video textures,
-            with the goal of creating a looping video. In our work, we tackle the problem from a 3D perspective,
-            creating a looping 4D dynamic reconstruction, which can be interactively rendered from novel
-            viewpoints, from a single non-looping 2D source video. We represent motion as a 3D static scene flow
-            field that advects canonical Gaussian splats that are cyclically reborn at fixed time periods,
-            supervised using a classic rendering loss. To model non-periodic and potentially stochastic dynamics
-            present in real-world water scenes, we add a non-periodic, time-varying residual term to capture
-            deviations from the static scene flow field. We show quantitatively and qualitatively that our
-            framework enables photorealistic animation of water scenes better than prior art.
+            Reconstructing and animating water scenery from nature produces compelling and immersive visual
+            experiences. Previous work examined this task from the perspective of 2D video textures, with the
+            goal of creating a looping video. In our work, we tackle the problem from a 3D perspective, creating
+            a looping 4D dynamic reconstruction which can be interactively rendered from novel viewpoints from a
+            single non-looping 2D source video. We represent motion as a 3D static <em>Eulerian</em> motion field
+            that advects canonical Gaussian splats that are cyclically reborn at fixed time periods, supervised
+            using rendering losses. To model non-periodic and stochastic dynamics present in real-world scenes,
+            we add a non-periodic, time-varying residual term to capture deviations from the static Eulerian
+            motion field. We show quantitatively and qualitatively that our framework enables photorealistic
+            animation of water scenes better than prior art.
           </p>
         </div>
       </div>
